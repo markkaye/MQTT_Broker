@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MQTT Broker Test</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 960px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 { color: #333; margin-bottom: 6px; font-size: 28px; text-align: center; }
+        .subtitle { text-align: center; color: #888; font-size: 13px; margin-bottom: 28px; }
+
+        .form-row { display: flex; gap: 12px; margin-bottom: 14px; }
+        .form-group { flex: 1; }
+        .form-group.grow2 { flex: 2; }
+        .form-group.grow3 { flex: 3; }
+
+        label {
+            display: block; margin-bottom: 6px; color: #555;
+            font-weight: 600; font-size: 13px;
+            text-transform: uppercase; letter-spacing: 0.4px;
+        }
+
+        input[type="text"] {
+            width: 100%; padding: 11px 14px;
+            border: 2px solid #e0e0e0; border-radius: 8px;
+            font-size: 15px; transition: all 0.2s ease; font-family: inherit;
+        }
+        input[type="text"]:focus {
+            outline: none; border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+        }
+
+        .button-group { display: flex; gap: 12px; margin-bottom: 16px; }
+
+        button {
+            flex: 1; padding: 12px 18px; border: none; border-radius: 8px;
+            font-size: 15px; font-weight: 600; cursor: pointer;
+            transition: all 0.2s ease; font-family: inherit;
+        }
+
+        #connectBtn   { background: #667eea; color: white; }
+        #connectBtn:hover:not(:disabled) {
+            background: #5568d3; transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+        }
+        #connectBtn.connected { background: #f56565; }
+        #connectBtn.connected:hover { background: #e53e3e; box-shadow: 0 4px 12px rgba(245,101,101,0.4); }
+        #connectBtn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+
+        #subscribeBtn { background: #48bb78; color: white; }
+        #subscribeBtn:hover:not(:disabled) {
+            background: #38a169; transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(72,187,120,0.4);
+        }
+        #subscribeBtn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+
+        #clearBtn { flex: 0 0 auto; padding: 12px 20px; background: #e2e8f0; color: #4a5568; }
+        #clearBtn:hover { background: #cbd5e0; transform: translateY(-2px); }
+
+        .status {
+            padding: 11px 16px; border-radius: 8px; margin-bottom: 14px;
+            font-size: 14px; font-weight: 500;
+        }
+        .status.info    { background: #bee3f8; color: #2c5282; }
+        .status.success { background: #c6f6d5; color: #22543d; }
+        .status.error   { background: #fed7d7; color: #742a2a; }
+        .status.warning { background: #fefcbf; color: #744210; }
+
+        .stats-bar { display: flex; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+        .stat {
+            background: #f7fafc; border: 1px solid #e2e8f0;
+            border-radius: 8px; padding: 7px 13px; font-size: 13px; color: #4a5568;
+        }
+        .stat span { font-weight: 700; color: #667eea; }
+
+        .sub-pills {
+            display: flex; flex-wrap: wrap; gap: 8px;
+            margin-bottom: 12px; min-height: 30px; align-items: center;
+        }
+        .pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: #ebf4ff; border: 1px solid #bee3f8;
+            border-radius: 20px; padding: 4px 12px;
+            font-size: 13px; color: #2c5282; font-weight: 500;
+        }
+        .pill .remove {
+            cursor: pointer; color: #90cdf4;
+            font-size: 16px; line-height: 1; font-weight: 700;
+        }
+        .pill .remove:hover { color: #f56565; }
+        .no-subs { font-size: 13px; color: #a0aec0; }
+
+        .tabs { display: flex; gap: 4px; border-bottom: 2px solid #e2e8f0; margin-bottom: 0; }
+        .tab-btn {
+            padding: 9px 18px; border: none; border-radius: 8px 8px 0 0;
+            background: transparent; color: #718096; font-size: 14px; font-weight: 600;
+            cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px;
+            transition: all 0.15s; font-family: inherit;
+        }
+        .tab-btn.active  { color: #667eea; border-bottom-color: #667eea; background: #f0f4ff; }
+        .tab-btn:hover:not(.active) { background: #f7fafc; color: #4a5568; }
+
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .output-window {
+            background: #1e1e1e; border-radius: 0 8px 8px 8px;
+            padding: 18px; min-height: 340px; max-height: 440px;
+            overflow: auto; font-family: 'Courier New', Consolas, monospace;
+            font-size: 13px; color: #d4d4d4; white-space: pre-wrap; word-wrap: break-word;
+        }
+        .output-window::-webkit-scrollbar       { width: 8px; }
+        .output-window::-webkit-scrollbar-track { background: #2d2d2d; border-radius: 8px; }
+        .output-window::-webkit-scrollbar-thumb { background: #555; border-radius: 8px; }
+        .output-window::-webkit-scrollbar-thumb:hover { background: #777; }
+
+        /* VS Code Dark+ JSON colours */
+        .jk { color: #9cdcfe; }   /* key    */
+        .js { color: #ce9178; }   /* string */
+        .jn { color: #b5cea8; }   /* number */
+        .jb { color: #569cd6; }   /* bool / null */
+
+        /* Log colours */
+        .lt { color: #6a9955; }   /* timestamp */
+        .lr { color: #48bb78; }   /* rx        */
+        .lx { color: #667eea; }   /* tx        */
+        .le { color: #f56565; }   /* error     */
+        .li { color: #a0aec0; }   /* info      */
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📡 MQTT Broker Test</h1>
+    <p class="subtitle">MQTT 3.1.1 over WebSocket · Crestron broker diagnostic tool</p>
+
+    <div class="form-row">
+        <div class="form-group grow3">
+            <label for="brokerHost">Broker Host / IP</label>
+            <input type="text" id="brokerHost" placeholder="e.g. 192.168.1.100" value="192.168.13.184">
+        </div>
+        <div class="form-group">
+            <label for="brokerPort">Port</label>
+            <input type="text" id="brokerPort" value="1883">
+        </div>
+        <div class="form-group grow2">
+            <label for="clientId">Client ID <span style="font-weight:400;text-transform:none;">(blank = auto)</span></label>
+            <input type="text" id="clientId" placeholder="auto-generated">
+        </div>
+    </div>
+
+    <div class="form-row" style="margin-bottom:16px;">
+        <div class="form-group grow3">
+            <label for="topicInput">Subscribe to topic</label>
+            <input type="text" id="topicInput" placeholder="e.g. crestron/sources" value="crestron/sources">
+        </div>
+        <div class="form-group" style="display:flex;align-items:flex-end;">
+            <button id="subscribeBtn" disabled style="flex:none;width:100%;">Subscribe</button>
+        </div>
+    </div>
+
+    <div class="sub-pills" id="subPills">
+        <span class="no-subs">No active subscriptions</span>
+    </div>
+
+    <div class="button-group">
+        <button id="connectBtn">Connect</button>
+        <button id="clearBtn">Clear</button>
+    </div>
+
+    <div id="statusBar" class="status info">⚪ Disconnected — enter broker details and click Connect</div>
+
+    <div class="stats-bar">
+        <div class="stat">Received: <span id="statRx">0</span></div>
+        <div class="stat">Topic: <span id="statTopic">—</span></div>
+        <div class="stat">Size: <span id="statSize">—</span></div>
+        <div class="stat">At: <span id="statTime">—</span></div>
+        <div class="stat">Buffer: <span id="statBuf">0 B</span></div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="json">JSON Payload</button>
+        <button class="tab-btn"        data-tab="log">Event Log</button>
+    </div>
+    <div id="tab-json" class="tab-panel active">
+        <div class="output-window" id="jsonOutput">Waiting for first message…</div>
+    </div>
+    <div id="tab-log" class="tab-panel">
+        <div class="output-window" id="logOutput"></div>
+    </div>
+</div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  MQTT 3.1.1 over WebSocket
+//
+//  Key design: ws.onmessage delivers ArrayBuffer chunks that may NOT align
+//  with MQTT packet boundaries.  We maintain a Uint8Array _rxBuf that
+//  accumulates all incoming bytes, then parseAndDispatch() slices complete
+//  packets out of the front — exactly like a TCP stream parser.
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── State ──────────────────────────────────────────────────────────────────
+let ws            = null;
+let mqttConnected = false;
+let packetId      = 1;
+let subscriptions = [];          // active topic strings
+let _pendingSubs  = {};          // packetId → topic (subscribe in-flight)
+let _pendingUns   = {};          // packetId → topic (unsubscribe in-flight)
+let rxCount       = 0;
+let pingTimer     = null;
+
+// ── Streaming receive buffer ───────────────────────────────────────────────
+// All incoming WebSocket binary chunks are concatenated here.
+// parseAndDispatch() drains complete MQTT packets from the front.
+let _rxBuf = new Uint8Array(0);
+
+// ── DOM ────────────────────────────────────────────────────────────────────
+const brokerHostEl = document.getElementById('brokerHost');
+const brokerPortEl = document.getElementById('brokerPort');
+const clientIdEl   = document.getElementById('clientId');
+const topicInputEl = document.getElementById('topicInput');
+const connectBtn   = document.getElementById('connectBtn');
+const subscribeBtn = document.getElementById('subscribeBtn');
+const clearBtn     = document.getElementById('clearBtn');
+const statusBar    = document.getElementById('statusBar');
+const jsonOutput   = document.getElementById('jsonOutput');
+const logOutput    = document.getElementById('logOutput');
+const subPillsEl   = document.getElementById('subPills');
+const statRx       = document.getElementById('statRx');
+const statTopic    = document.getElementById('statTopic');
+const statSize     = document.getElementById('statSize');
+const statTime     = document.getElementById('statTime');
+const statBuf      = document.getElementById('statBuf');
+
+// ── Tab switching ──────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+}));
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function ts() {
+    return new Date().toLocaleTimeString('en-GB', { hour12: false });
+}
+function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function log(msg, cls = 'li') {
+    const line = document.createElement('span');
+    line.innerHTML = `<span class="lt">[${ts()}]</span> <span class="${cls}">${escHtml(msg)}</span>\n`;
+    logOutput.appendChild(line);
+    logOutput.scrollTop = logOutput.scrollHeight;
+}
+function setStatus(msg, type = 'info') {
+    statusBar.textContent = msg;
+    statusBar.className   = 'status ' + type;
+}
+
+// ── Subscription pills ─────────────────────────────────────────────────────
+function renderPills() {
+    subPillsEl.innerHTML = '';
+    if (!subscriptions.length) {
+        subPillsEl.innerHTML = '<span class="no-subs">No active subscriptions</span>';
+        return;
+    }
+    subscriptions.forEach(t => {
+        const p = document.createElement('div');
+        p.className = 'pill';
+        p.innerHTML = `${escHtml(t)}<span class="remove" title="Unsubscribe">×</span>`;
+        p.querySelector('.remove').addEventListener('click', () => sendUnsubscribe(t));
+        subPillsEl.appendChild(p);
+    });
+}
+
+// ── JSON pretty-printer ────────────────────────────────────────────────────
+function formatJSON(obj) {
+    // JSON.stringify then syntax-colour
+    const raw = JSON.stringify(obj, null, 2)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return raw
+        // Keys
+        .replace(/"([^"\\]*(\\.[^"\\]*)*)"(\s*):/g, '<span class="jk">"$1"</span>$3:')
+        // String values (after colon or in arrays)
+        .replace(/(?<=:\s*|,\s*|\[\s*)"((?:[^"\\]|\\.)*)"/g, '<span class="js">"$1"</span>')
+        // Numbers
+        .replace(/(?<=:\s*)-?\d+(\.\d+)?([eE][+-]?\d+)?(?=\s*[,\}\]\n])/g,
+            '<span class="jn">$&</span>')
+        // Booleans + null
+        .replace(/(?<=:\s*)(true|false|null)(?=\s*[,\}\]\n])/g,
+            '<span class="jb">$1</span>');
+}
+function displayJSON(rawStr) {
+    try {
+        const parsed = JSON.parse(rawStr);
+        jsonOutput.innerHTML = formatJSON(parsed);
+    } catch {
+        jsonOutput.textContent = rawStr; // not JSON — show raw
+    }
+    // Switch to JSON tab
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelector('[data-tab="json"]').classList.add('active');
+    document.getElementById('tab-json').classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  MQTT encode helpers
+// ══════════════════════════════════════════════════════════════════════════
+const enc = new TextEncoder();
+
+function mqttStr(s) {
+    // 2-byte length prefix + UTF-8
+    const b = enc.encode(s);
+    const r = new Uint8Array(2 + b.length);
+    r[0] = (b.length >> 8) & 0xFF;
+    r[1] =  b.length       & 0xFF;
+    r.set(b, 2);
+    return r;
+}
+function varLen(n) {
+    const o = [];
+    do { let b = n & 0x7F; n >>= 7; if (n) b |= 0x80; o.push(b); } while (n);
+    return new Uint8Array(o);
+}
+function cat(...arrs) {
+    const len = arrs.reduce((s,a) => s+a.length, 0);
+    const out = new Uint8Array(len); let off = 0;
+    for (const a of arrs) { out.set(a, off); off += a.length; }
+    return out;
+}
+function pid16(id) { return new Uint8Array([(id>>8)&0xFF, id&0xFF]); }
+
+// ── Packet builders ────────────────────────────────────────────────────────
+function buildConnect(clientId) {
+    const body = cat(
+        mqttStr('MQTT'),            // protocol name
+        new Uint8Array([4]),        // protocol level (3.1.1)
+        new Uint8Array([0x02]),     // connect flags: CleanSession=1
+        new Uint8Array([0x00,0x3C]),// keepalive: 60 s
+        mqttStr(clientId)           // payload: client id
+    );
+    return cat(new Uint8Array([0x10]), varLen(body.length), body);
+}
+function buildSubscribe(topic, id) {
+    const body = cat(pid16(id), mqttStr(topic), new Uint8Array([0x00])); // QoS 0
+    return cat(new Uint8Array([0x82]), varLen(body.length), body);
+}
+function buildUnsubscribe(topic, id) {
+    const body = cat(pid16(id), mqttStr(topic));
+    return cat(new Uint8Array([0xA2]), varLen(body.length), body);
+}
+function buildPingreq()    { return new Uint8Array([0xC0, 0x00]); }
+function buildDisconnect() { return new Uint8Array([0xE0, 0x00]); }
+
+// ── Send ───────────────────────────────────────────────────────────────────
+function send(bytes) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(bytes.buffer);
+}
+
+// ── Public MQTT actions ────────────────────────────────────────────────────
+function sendSubscribe(topic) {
+    if (!topic) return;
+    if (subscriptions.includes(topic)) { log(`Already subscribed to [${topic}]`); return; }
+    const id = packetId++;
+    _pendingSubs[id] = topic;
+    send(buildSubscribe(topic, id));
+    log(`→ SUBSCRIBE [${topic}] pid=${id}`, 'lx');
+}
+function sendUnsubscribe(topic) {
+    const id = packetId++;
+    _pendingUns[id] = topic;
+    send(buildUnsubscribe(topic, id));
+    log(`→ UNSUBSCRIBE [${topic}] pid=${id}`, 'lx');
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  Streaming MQTT parser
+//
+//  _rxBuf accumulates raw bytes across WebSocket frames.
+//  parseAndDispatch() is called every time new data arrives:
+//    1. Try to read the fixed header (1 byte) + variable-length remaining field
+//    2. If enough bytes are available, slice the complete packet and dispatch
+//    3. Advance the buffer past the consumed packet
+//    4. Repeat until no complete packet remains
+// ══════════════════════════════════════════════════════════════════════════
+
+function appendToBuffer(arrayBuffer) {
+    const chunk  = new Uint8Array(arrayBuffer);
+    const merged = new Uint8Array(_rxBuf.length + chunk.length);
+    merged.set(_rxBuf, 0);
+    merged.set(chunk, _rxBuf.length);
+    _rxBuf = merged;
+    statBuf.textContent = _rxBuf.length + ' B';
+}
+
+// Decode variable-length remaining field starting at buf[offset].
+// Returns { remLen, headerEnd } or null if not enough bytes yet.
+function decodeVarLen(buf, offset) {
+    let mult = 1, val = 0, i = offset;
+    while (i < buf.length) {
+        const b = buf[i++];
+        val += (b & 0x7F) * mult;
+        mult *= 128;
+        if (!(b & 0x80)) return { remLen: val, headerEnd: i };
+        if (mult > 128*128*128) return null; // malformed
+    }
+    return null; // incomplete
+}
+
+function parseAndDispatch() {
+    while (_rxBuf.length > 0) {
+        // Need at least fixed-header byte + 1 byte of remaining length
+        if (_rxBuf.length < 2) break;
+
+        const r = decodeVarLen(_rxBuf, 1);
+        if (!r) break; // remaining-length field not fully received yet
+
+        const { remLen, headerEnd } = r;
+        const totalLen = headerEnd + remLen;
+
+        if (_rxBuf.length < totalLen) break; // packet body not fully received yet
+
+        // We have a complete packet — extract it
+        const typeByte = _rxBuf[0];
+        const body     = _rxBuf.slice(headerEnd, totalLen);
+
+        // Advance buffer past this packet
+        _rxBuf = _rxBuf.slice(totalLen);
+        statBuf.textContent = _rxBuf.length + ' B';
+
+        dispatchPacket(typeByte, body);
+    }
+}
+
+function dispatchPacket(typeByte, body) {
+    const pktType = (typeByte >> 4) & 0x0F;
+
+    switch (pktType) {
+
+        case 2: { // CONNACK
+            const rc = body[1];
+            if (rc === 0) {
+                log('← CONNACK: Connection accepted ✓', 'lr');
+                mqttConnected = true;
+                setConnectedUI(true);
+                // Restore subs after reconnect
+                subscriptions.forEach(t => {
+                    const id = packetId++;
+                    _pendingSubs[id] = t;
+                    send(buildSubscribe(t, id));
+                    log(`→ SUBSCRIBE (restore) [${t}] pid=${id}`, 'lx');
+                });
+            } else {
+                const reasons = ['Accepted','Unacceptable protocol version',
+                    'Identifier rejected','Server unavailable','Bad credentials','Not authorized'];
+                log(`← CONNACK: Refused — ${reasons[rc] || 'Code '+rc}`, 'le');
+                setStatus(`🔴 CONNACK refused: ${reasons[rc] || 'Code '+rc}`, 'error');
+            }
+            break;
+        }
+
+        case 3: { // PUBLISH
+            const dup    = !!(typeByte & 0x08);
+            const qos    = (typeByte >> 1) & 0x03;
+            const retain = !!(typeByte & 0x01);
+
+            let off = 0;
+            const topicLen = (body[off++] << 8) | body[off++];
+            const topic    = new TextDecoder().decode(body.slice(off, off + topicLen));
+            off += topicLen;
+
+            // Packet identifier present for QoS 1 & 2
+            if (qos > 0) off += 2;
+
+            const payloadBytes = body.slice(off);
+            const payload      = new TextDecoder().decode(payloadBytes);
+
+            rxCount++;
+            const now = new Date().toLocaleTimeString('en-GB', { hour12: false });
+            log(`← PUBLISH [${topic}] ${payloadBytes.length} B QoS${qos}${retain?' RETAIN':''}${dup?' DUP':''}`, 'lr');
+
+            statRx.textContent    = rxCount;
+            statTopic.textContent = topic;
+            statSize.textContent  = payloadBytes.length + ' B';
+            statTime.textContent  = now;
+
+            displayJSON(payload);
+            break;
+        }
+
+        case 9: { // SUBACK
+            const pid  = (body[0] << 8) | body[1];
+            const code = body[2]; // return code for the one topic we sent
+            const topic = _pendingSubs[pid];
+            delete _pendingSubs[pid];
+
+            if (code === 0x80) {
+                log(`← SUBACK pid=${pid} — FAILED (0x80)${topic?' for ['+topic+']':''}`, 'le');
+            } else {
+                log(`← SUBACK pid=${pid} — granted QoS ${code}${topic?' ['+topic+']':''}`, 'lr');
+                if (topic && !subscriptions.includes(topic)) {
+                    subscriptions.push(topic);
+                    renderPills();
+                    setStatus(`🟢 Connected · ${subscriptions.length} subscription(s)`, 'success');
+                }
+            }
+            break;
+        }
+
+        case 11: { // UNSUBACK
+            const pid   = (body[0] << 8) | body[1];
+            const topic = _pendingUns[pid];
+            delete _pendingUns[pid];
+            log(`← UNSUBACK pid=${pid}${topic?' ['+topic+']':''}`, 'lr');
+            if (topic) {
+                subscriptions = subscriptions.filter(t => t !== topic);
+                renderPills();
+            }
+            break;
+        }
+
+        case 13: // PINGRESP
+            log('← PINGRESP', 'li');
+            break;
+
+        default:
+            log(`← Unknown packet type ${pktType} (0x${typeByte.toString(16).padStart(2,'0')}) — ${body.length} B body`, 'le');
+    }
+}
+
+// ── Keepalive ──────────────────────────────────────────────────────────────
+function startPing() {
+    stopPing();
+    pingTimer = setInterval(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            send(buildPingreq());
+            log('→ PINGREQ', 'li');
+        }
+    }, 55000);
+}
+function stopPing() { if (pingTimer) { clearInterval(pingTimer); pingTimer = null; } }
+
+// ── UI state ───────────────────────────────────────────────────────────────
+function setConnectedUI(yes) {
+    connectBtn.textContent = yes ? 'Disconnect' : 'Connect';
+    connectBtn.classList.toggle('connected', yes);
+    connectBtn.disabled = false;
+    subscribeBtn.disabled = !yes;
+    if (yes) {
+        setStatus(`🟢 Connected to ${brokerHostEl.value.trim()}:${brokerPortEl.value.trim()}`, 'success');
+        startPing();
+    } else {
+        stopPing();
+    }
+}
+
+// ── Connect / Disconnect ───────────────────────────────────────────────────
+connectBtn.addEventListener('click', () => {
+    if (mqttConnected || (ws && ws.readyState === WebSocket.OPEN)) {
+        log('→ DISCONNECT (user)', 'lx');
+        send(buildDisconnect());
+        ws.close(1000, 'User disconnect');
+        return;
+    }
+
+    const host     = brokerHostEl.value.trim();
+    const port     = brokerPortEl.value.trim();
+    const rawCid   = clientIdEl.value.trim();
+    const clientId = rawCid || ('mqtt-test-' + Math.random().toString(36).slice(2,9));
+
+    if (!host || !port) { setStatus('⚠ Enter broker host and port', 'error'); return; }
+
+    const url = `ws://${host}:${port}`;
+    _rxBuf = new Uint8Array(0);  // clear buffer on new connection
+    statBuf.textContent = '0 B';
+    log(`=== Connecting to ${url} ===`);
+    log(`Client ID: ${clientId}`);
+    setStatus(`⏳ Connecting to ${url} …`, 'info');
+    connectBtn.disabled = true;
+
+    try {
+        ws = new WebSocket(url, ['mqtt']);
+        ws.binaryType = 'arraybuffer';
+
+        ws.onopen = () => {
+            log('✓ WebSocket open', 'lr');
+            log(`→ CONNECT clientId=[${clientId}]`, 'lx');
+            send(buildConnect(clientId));
+        };
+
+        ws.onmessage = (event) => {
+            appendToBuffer(event.data);
+            parseAndDispatch();
+        };
+
+        ws.onerror = () => {
+            log('✗ WebSocket error', 'le');
+            setStatus('🔴 WebSocket error — check host/port and firewall', 'error');
+            connectBtn.disabled = false;
+        };
+
+        ws.onclose = (event) => {
+            log(`✗ Closed — code=${event.code} reason="${event.reason||'none'}" clean=${event.wasClean}`, 'le');
+            mqttConnected = false;
+            setConnectedUI(false);
+            setStatus('⚪ Disconnected', 'info');
+            if (event.code === 1006) {
+                log('Abnormal closure: server not running / wrong port / firewall', 'li');
+            }
+        };
+    } catch(e) {
+        log(`✗ Exception: ${e.message}`, 'le');
+        setStatus(`🔴 Failed: ${e.message}`, 'error');
+        connectBtn.disabled = false;
+    }
+});
+
+// ── Subscribe button ───────────────────────────────────────────────────────
+subscribeBtn.addEventListener('click', () => {
+    const t = topicInputEl.value.trim();
+    if (!t) { setStatus('⚠ Enter a topic', 'warning'); return; }
+    sendSubscribe(t);
+});
+topicInputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !subscribeBtn.disabled) sendSubscribe(topicInputEl.value.trim());
+});
+
+// ── Clear ──────────────────────────────────────────────────────────────────
+clearBtn.addEventListener('click', () => {
+    logOutput.innerHTML = '';
+    jsonOutput.textContent = 'Cleared — waiting for next message…';
+    rxCount = 0;
+    statRx.textContent = statTopic.textContent = statSize.textContent = statTime.textContent = '—';
+    statRx.textContent = '0';
+});
+</script>
+</body>
+</html>

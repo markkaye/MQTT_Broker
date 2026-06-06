@@ -1,0 +1,47 @@
+# Build output
+bin/
+obj/
+*.dll
+*.pdb
+*.clz
+*.binlog
+
+# Build scripts output
+build_output.txt
+nul
+build_simpl.bat
+build_simpl.ps1
+reflect.ps1
+reflect2.ps1
+reflect_mqtt.ps1
+runbuild.bat
+runbuild2.bat
+step5.ps1
+
+# Visual Studio
+*.suo
+*.user
+*.cache
+.vs/
+
+# NuGet packages
+packages/
+
+# Claude Code
+.claude/
+
+# Crestron compiled
+*.lpz
+*.lpz.hash
+*.sig
+*.sm2
+*.smft
+*.dat
+*.dat.der
+*.ini
+
+# SIMPL+ - exclude everything except specific files
+SIMPL+/*
+SIMPL+/SPlsWork/
+!SIMPL+/MQTT Demo_archive.zip
+!SIMPL+/mqtt test.html
