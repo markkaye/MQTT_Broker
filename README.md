@@ -2,6 +2,8 @@
 
 A Crestron 4-Series S# library that runs an embedded MQTT broker directly on a Crestron processor. Built on [MQTTnet 4.3.7](https://github.com/dotnet/MQTTnet).
 
+Developed to host AVStudio reference files on Crestron processor
+
 ## Features
 
 - Embedded MQTT broker — no external broker required
